@@ -103,6 +103,15 @@ public class Blue_Back_Cre8 extends OpMode {
 
     private double getTickSpeed(double rpm) { return rpm * 28.0 / 60.0; }
 
+    private boolean isHeadingAtTarget(double targetHeading, double toleranceDeg) {
+        double currentHeading = Math.toDegrees(follower.getPose().getHeading());
+        double targetDeg = Math.toDegrees(targetHeading);
+        double error = Math.abs(currentHeading - targetDeg);
+        // Handle wrap-around
+        if (error > 180) error = 360 - error;
+        return error <= toleranceDeg;
+    }
+
     public void buildPaths() {
         driveToIntake2 = follower.pathBuilder()
                 .addPath(new BezierLine(startPose, intake1))
@@ -228,13 +237,15 @@ public class Blue_Back_Cre8 extends OpMode {
                     scanningInProgress = false;
                 }
                 
-                if (pathStarted && !follower.isBusy()) {
+                if (pathStarted && !follower.isBusy() && isHeadingAtTarget(intake2.getHeading(), 5.0)) {
                     intake.setPower(0);
                     intakeMotor2.setPower(0);
                     intakeRunning = false;
                     
                     pathState = PathState.DRIVE_INTAKE2_TO_SHOOTPOSE;
                     pathStarted = false;
+                } else if (pathStarted && !follower.isBusy() && !isHeadingAtTarget(intake2.getHeading(), 5.0)) {
+                    telemetry.addLine("Waiting for heading...");
                 }
                 telemetry.addLine("Driving to intake 2");
                 break;
@@ -246,7 +257,7 @@ public class Blue_Back_Cre8 extends OpMode {
                     pathStarted = true;
                 }
                 
-                if (pathStarted && !follower.isBusy() && turretAtShootAngle) {
+                if (pathStarted && !follower.isBusy() && isHeadingAtTarget(startPose.getHeading(), 5.0) && turretAtShootAngle) {
                     // Build shoot queue if we have motif order
                     if (motifOrder != null) {
                         int[] queue = MotifQueue.buildMotifQueue(
@@ -260,6 +271,8 @@ public class Blue_Back_Cre8 extends OpMode {
                     pathState = PathState.SHOOT_INTAKE2;
                     pathStarted = false;
                     shootSequenceStarted = false;
+                } else if (pathStarted && !follower.isBusy()) {
+                    telemetry.addLine("Waiting for heading/turret...");
                 }
                 telemetry.addLine("Returning to shoot");
                 break;

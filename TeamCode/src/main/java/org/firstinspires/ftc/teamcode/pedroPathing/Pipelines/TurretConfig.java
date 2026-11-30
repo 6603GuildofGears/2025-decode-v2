@@ -24,4 +24,17 @@ public class TurretConfig {
     
     // ===== FILTERING =====
     public static double FILTER_ALPHA = 0.6;       // Low-pass filter (0=smooth, 1=responsive)
+
+    // ===== TURRET GEOMETRY (used by Turret_Tracker for gyro lock-on) =====
+    public static double TURRET_GEAR_RATIO = 131.0 / 20.0; // Motor 20T -> Turret 131T = 6.55:1
+
+    // Encoder ticks per MOTOR revolution - SET THIS FOR YOUR TURRET MOTOR:
+    //   goBILDA 5202/5203 312 RPM = 537.7 | 435 RPM = 384.5 | 1150 RPM = 145.1
+    // Verify: with tracking ON, spin the robot ~90 deg by hand. If the turret
+    // under-corrects, lower this value; if it over-corrects, raise it.
+    public static double TICKS_PER_MOTOR_REV = 537.7;
+
+    // Physical wire limits in encoder ticks (found with TurretLimitFinder)
+    public static double TURRET_MIN_TICKS = -275;  // Left limit
+    public static double TURRET_MAX_TICKS = 630;   // Right limit
 }

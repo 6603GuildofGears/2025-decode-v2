@@ -11,6 +11,7 @@ import static org.firstinspires.ftc.teamcode.pedroPathing.Pipelines.Servo_Pipeli
 import static org.firstinspires.ftc.teamcode.pedroPathing.Pipelines.Limelight_Pipeline.*;
 import static org.firstinspires.ftc.teamcode.pedroPathing.Pipelines.Sensor.*;
 import static org.firstinspires.ftc.teamcode.pedroPathing.TeleOp.TurretConfig.*;
+import org.firstinspires.ftc.teamcode.pedroPathing.Pipelines.Turret_Tracker;
 
 
 
@@ -94,11 +95,7 @@ public class Cassius_Blue extends LinearOpMode {
 
         // Turret PID values are now in TurretConfig.java for live tuning via Pedro Pathing Panels
         
-        // Turret tracking state variables
-        double lastTurretError = 0;
-        double integratedError = 0; // Accumulated error for integral term
-        double filteredTurretError = 0;
-        ElapsedTime turretTimer = new ElapsedTime();
+        Turret_Tracker.reset(); // Clear tracking state (gyro+vision lock lives in Turret_Tracker)
 
 
 
@@ -378,11 +375,8 @@ public class Cassius_Blue extends LinearOpMode {
             // Toggle turret auto-tracking with Y button (gamepad2)
             if (y2 && !y2Pressed) {
                 autoTrackingEnabled = !autoTrackingEnabled;
-                // Reset tracking state when starting tracking
-                lastTurretError = 0;
-                integratedError = 0; // Reset integral on toggle
-                filteredTurretError = 0;
-                turretTimer.reset();
+                // Forget the goal and clear PID state when toggling
+                Turret_Tracker.reset();
                 y2Pressed = true;
             } else if (!y2) {
                 y2Pressed = false;
@@ -425,62 +419,20 @@ public class Cassius_Blue extends LinearOpMode {
             //     lastTurretError = 0;
             //     filteredTurretError = 0;
             // } else 
-            if (autoTrackingEnabled && hasBlueGoal()) {
-                // Automatic tracking control (PID control with filtering)
-                // Motor direction: RIGHT = POSITIVE, LEFT = NEGATIVE
-                double tx = getBlueGoalX(); // Target X offset in degrees
-                
-                // Initialize filter on first reading to avoid lag
-                if (filteredTurretError == 0 && lastTurretError == 0) {
-                    filteredTurretError = tx;
-                } else {
-                    // Low-pass filter to smooth noisy Limelight readings
-                    filteredTurretError = FILTER_ALPHA * tx + (1 - FILTER_ALPHA) * filteredTurretError;
-                }
-                
-                if (Math.abs(filteredTurretError) > TURRET_DEADBAND) {
-                    // Apply gear ratio compensation - motor must turn 6.55x more than turret angle
-                    double compensatedError = filteredTurretError * turretGearRatio;
-                    
-                    // Proportional term: power proportional to error (with gear compensation)
-                    double pTerm = compensatedError * KP_TURRET;
-                    
-                    // Derivative term: dampens based on rate of change
-                    double dt = turretTimer.seconds();
-                    double dTerm = 0;
-                    
-                    // Only calculate derivative if we have a valid time delta
-                    if (dt > 0.01 && dt < 1.0) {
-                        double errorChange = (filteredTurretError - lastTurretError) / dt;
-                        // Clamp derivative to prevent spikes
-                      //  if (Math.abs(errorChange) < 100) {
-                            dTerm = errorChange * KD_TURRET;
-                      //  }
-                    }
-                    
-                    // Integral term: accumulate error over time (with anti-windup)
-                    integratedError += filteredTurretError * dt;
-                    integratedError = Math.max(-MAX_INTEGRAL, Math.min(MAX_INTEGRAL, integratedError));
-                    double iTerm = integratedError * KI_TURRET;
-                    
-                    // Combined PID control
-                    turretPower = pTerm + iTerm + dTerm;
-                    
-                    // Clamp to maximum speed
-                    turretPower = Math.max(-MAX_TURRET_SPEED, Math.min(MAX_TURRET_SPEED, turretPower));
-                    
-                    lastTurretError = filteredTurretError;
-                    turretTimer.reset();
-                } else {
-                    // Within deadband - centered
-                    turretPower = 0;
-                    lastTurretError = filteredTurretError;
-                }
+            if (autoTrackingEnabled) {
+                // Field-locked tracking (Turret_Tracker):
+                //  - IMU gyro counter-rotates the turret INSTANTLY when the robot is bumped
+                //  - Limelight tx trims the aim whenever the tag is visible
+                //  - If the tag leaves the camera view, holds the goal's last known
+                //    field bearing so we're already aimed when it reappears
+                turretPower = Turret_Tracker.update(
+                        getYawDegrees(),
+                        turretPosition,
+                        hasBlueGoal(),
+                        getBlueGoalX());
             } else {
-                // No tracking or no target
-                lastTurretError = 0;
-                integratedError = 0; // Reset integral when target lost
-                filteredTurretError = 0;
+                // Tracking off - forget the goal so we re-acquire fresh next time
+                Turret_Tracker.reset();
             }
 
             // Apply safety limits to prevent wire damage
@@ -507,8 +459,10 @@ public class Cassius_Blue extends LinearOpMode {
             telemetry.addData("Turret Position", turret.getCurrentPosition());
             telemetry.addData("Turret Power", String.format("%.2f", turretPower));
             telemetry.addData("Auto Tracking", autoTrackingEnabled ? "ON" : "OFF");
-            telemetry.addData("Filtered Error", String.format("%.2f°", filteredTurretError));
-            telemetry.addData("Integrated Error", String.format("%.3f", integratedError));
+            telemetry.addData("Goal Locked", Turret_Tracker.hasLock() ? "YES" : "NO (searching)");
+            telemetry.addData("Robot Yaw", String.format("%.1f\u00b0", getYawDegrees()));
+            telemetry.addData("Goal Bearing", String.format("%.1f\u00b0", Turret_Tracker.getGoalBearing()));
+            telemetry.addData("Filtered Error", String.format("%.2f\u00b0", Turret_Tracker.getFilteredError()));
             telemetry.addData("--- PID TUNING (Panels) ---", "");
             telemetry.addData("KP", String.format("%.3f", KP_TURRET));
             telemetry.addData("KI", String.format("%.3f", KI_TURRET));

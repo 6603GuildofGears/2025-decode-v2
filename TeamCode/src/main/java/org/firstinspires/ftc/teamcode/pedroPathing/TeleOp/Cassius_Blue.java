@@ -46,9 +46,7 @@ public class Cassius_Blue extends LinearOpMode {
 
         double gear = 1.25; // speed modifier for drive train
         double F1Rest = 0.1; // flicker 1 rest position
-        double F2Rest = 0.0875; // flicker 2 rest position
         double F1Shoot = 0.5; // flicker 1 shoot position
-        double F2Shoot = 0.5; // flicker 2 shoot position
         double servoTolerance = 0.05; // How close servo needs to be to target (tolerance)
         
         // Simple shooting sequence - only sShot and timer
@@ -56,13 +54,11 @@ public class Cassius_Blue extends LinearOpMode {
         int sShot = 0; // 0=idle, 1=shot1, 2=shot2, 3=shot3
         
         // Spindexer rotation during intake
-        boolean spindexerForward = true; // Direction of rotation
         
         // Turret tracking toggle
         boolean autoTrackingEnabled = true; // Default to manual
         boolean y2Pressed = false; // Debounce for Y button
-        flicker1.setPosition(F1Rest);
-        flicker2.setPosition(F2Rest);
+        flicker.setPosition(F1Rest);
 
 
        
@@ -87,9 +83,6 @@ public class Cassius_Blue extends LinearOpMode {
         // double p2 = 0.425;
         // double p3 = 1;
 
-        double p1 = 0;
-        double p2 = 0.375;
-        double p3 = .75;
 
         int startSpindexer = 0;
 
@@ -217,13 +210,12 @@ public class Cassius_Blue extends LinearOpMode {
 
 
             
-            telemetry.addData("spindexer pos", spindexer.getPosition());
+            spindexer.setPower(0); // default: stopped unless a mode below spins it
+            telemetry.addData("spindexer power", spindexer.getPower());
             if(dpadRight2){
-                double CPoS = spindexer.getPosition();
-                spindexer.setPosition(CPoS + 0.005);;
+                spindexer.setPower(0.25); // manual jog
             } else if (dpadLeft2){
-                double CPoS = spindexer.getPosition();
-                spindexer.setPosition(CPoS - 0.005);;
+                spindexer.setPower(-0.25); // manual jog
             }
 
 
@@ -232,20 +224,7 @@ public class Cassius_Blue extends LinearOpMode {
             if (RTrigger1 > 0.1) {
                 intake.setPower(0.75); // intake in
                 
-                // Oscillate spindexer back and forth
-                double currentPos = spindexer.getPosition();
-
-                if(spindexerForward){
-                spindexer.setPosition(currentPos + 0.005);
-                    if(currentPos >= 0.995) {
-                        spindexerForward = false; // Reverse direction
-                    }
-                } else {
-                    spindexer.setPosition(currentPos - 0.005);
-                    if(currentPos <= 0.005) {
-                        spindexerForward = true; // Reverse direction
-                    }
-                }
+                spindexer.setPower(SPINDEXER_INTAKE_POWER); // slow CR spin while intaking
 
             } else if (RBumper1) {
                 intake.setPower(-1); // intake out
@@ -261,15 +240,14 @@ public class Cassius_Blue extends LinearOpMode {
                 // KILL SWITCH - Emergency stop of shooting sequence
                 sShot = 0;
                 flywheel.setVelocity(0);
-                flicker1.setPosition(F1Rest);
-                flicker2.setPosition(F2Rest);
+                flicker.setPosition(F1Rest);
                 shootTimer.reset();
             } 
             if (RBumper2 && sShot == 0) {
                 // Start sequence
                 sShot = 1;
                 shootTimer.reset();
-                spindexer.setPosition(p1);
+                spindexer.setPower(0); // CR spindexer - hold still
             }
             
             // Run shooting sequence based purely on sShot and timer
@@ -277,8 +255,7 @@ public class Cassius_Blue extends LinearOpMode {
             switch(sShot) {
                 case 0: // Idle
                     flywheel.setVelocity(0);
-                    flicker1.setPosition(F1Rest);
-                    flicker2.setPosition(F2Rest);
+                    flicker.setPosition(F1Rest);
                     break;
                     
                 case 1: // First shot at p1
@@ -287,23 +264,21 @@ public class Cassius_Blue extends LinearOpMode {
                         // Wait for flywheel to spin up
                     } else if (shootTimer.milliseconds() < 1900) {
                         // Fire - command servos
-                        flicker1.setPosition(F1Shoot);
-                        flicker2.setPosition(F2Shoot);
+                        flicker.setPosition(F1Shoot);
                     } else if (shootTimer.milliseconds() < 2100) {
                         // Check if flickers reached target OR timeout
-                        boolean f1Ready = Math.abs(flicker1.getPosition() - F1Shoot) < servoTolerance;
-                        boolean f2Ready = Math.abs(flicker2.getPosition() - F2Shoot) < servoTolerance;
+                        boolean f1Ready = Math.abs(flicker.getPosition() - F1Shoot) < servoTolerance;
                         
-                        if (f1Ready && f2Ready || shootTimer.milliseconds() > 2000) {
+                        if (f1Ready || shootTimer.milliseconds() > 2000) {
                             // Reset flickers (either reached target or timed out)
-                            flicker1.setPosition(F1Rest);
-                            flicker2.setPosition(F2Rest);
+                            flicker.setPosition(F1Rest);
                         }
                     } else if (shootTimer.milliseconds() < 3200) {
                         // Move spindexer to p2
-                        spindexer.setPosition(p2);
+                        spindexer.setPower(SPINDEXER_INDEX_POWER); // rotate toward next ball (time-based)
                     } else if (shootTimer.milliseconds() < 4000) {
                         // Wait for spindexer to finish
+                        spindexer.setPower(0);
                     } else {
                         // Next shot OR timeout fail-safe (4 seconds max)
                         sShot = 2;
@@ -315,23 +290,21 @@ public class Cassius_Blue extends LinearOpMode {
                     flywheel.setVelocity(getTickSpeed(rpm));
                     if (shootTimer.milliseconds() < 600) {
                         // Fire - command servos
-                        flicker1.setPosition(F1Shoot);
-                        flicker2.setPosition(F2Shoot);
+                        flicker.setPosition(F1Shoot);
                     } else if (shootTimer.milliseconds() < 1000) {
                         // Check if flickers reached target OR timeout
-                        boolean f1Ready = Math.abs(flicker1.getPosition() - F1Shoot) < servoTolerance;
-                        boolean f2Ready = Math.abs(flicker2.getPosition() - F2Shoot) < servoTolerance;
+                        boolean f1Ready = Math.abs(flicker.getPosition() - F1Shoot) < servoTolerance;
                         
-                        if (f1Ready && f2Ready || shootTimer.milliseconds() > 900) {
+                        if (f1Ready || shootTimer.milliseconds() > 900) {
                             // Reset flickers (either reached target or timed out)
-                            flicker1.setPosition(F1Rest);
-                            flicker2.setPosition(F2Rest);
+                            flicker.setPosition(F1Rest);
                         }
                     } else if (shootTimer.milliseconds() < 2500) {
                         // Move spindexer to p3
-                        spindexer.setPosition(p3);
+                        spindexer.setPower(SPINDEXER_INDEX_POWER); // rotate toward next ball (time-based)
                     } else if (shootTimer.milliseconds() < 3200) {
                         // Wait for spindexer to finish
+                        spindexer.setPower(0);
                     } else {
                         // Next shot OR timeout fail-safe (3.5 seconds max)
                         sShot = 3;
@@ -343,17 +316,14 @@ public class Cassius_Blue extends LinearOpMode {
                     flywheel.setVelocity(getTickSpeed(rpm));
                     if (shootTimer.milliseconds() < 300) {
                         // Fire - command servos
-                        flicker1.setPosition(F1Shoot);
-                        flicker2.setPosition(F2Shoot);
+                        flicker.setPosition(F1Shoot);
                     } else if (shootTimer.milliseconds() < 1000) {
                         // Check if flickers reached target OR timeout
-                        boolean f1Ready = Math.abs(flicker1.getPosition() - F1Shoot) < servoTolerance;
-                        boolean f2Ready = Math.abs(flicker2.getPosition() - F2Shoot) < servoTolerance;
+                        boolean f1Ready = Math.abs(flicker.getPosition() - F1Shoot) < servoTolerance;
                         
-                        if (f1Ready && f2Ready || shootTimer.milliseconds() > 900) {
+                        if (f1Ready || shootTimer.milliseconds() > 900) {
                             // Reset flickers (either reached target or timed out)
-                            flicker1.setPosition(F1Rest);
-                            flicker2.setPosition(F2Rest);
+                            flicker.setPosition(F1Rest);
                         }
                     } else if (shootTimer.milliseconds() < 2000) {
                         // Extra time buffer for final shot
@@ -474,9 +444,8 @@ public class Cassius_Blue extends LinearOpMode {
             telemetry.addData("Flywheel Velocity", String.format("%.0f", flywheel.getVelocity()));
             
             telemetry.addData("=== SERVOS ===", "");
-            telemetry.addData("Spindexer Pos", String.format("%.2f", spindexer.getPosition()));
-            telemetry.addData("Flicker1", String.format("%.2f", flicker1.getPosition()));
-            telemetry.addData("Flicker2", String.format("%.2f", flicker2.getPosition()));
+            telemetry.addData("Spindexer Power", String.format("%.2f", spindexer.getPower()));
+            telemetry.addData("Flicker", String.format("%.2f", flicker.getPosition()));
             
             displayTelemetry(this); // Shows Limelight FPS and additional info
             telemetry.update();

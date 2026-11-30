@@ -34,6 +34,10 @@ public class TurretConfig {
     // under-corrects, lower this value; if it over-corrects, raise it.
     public static double TICKS_PER_MOTOR_REV = 537.7;
 
+    // ===== SPINDEXER (CR servo "spindexerCR") =====
+    public static double SPINDEXER_INTAKE_POWER = 0.2;  // Slow spin while intaking
+    public static double SPINDEXER_INDEX_POWER = 0.4;   // Rotate-to-next-ball during shooting
+
     // Physical wire limits in encoder ticks (found with TurretLimitFinder)
     public static double TURRET_MIN_TICKS = -275;  // Left limit
     public static double TURRET_MAX_TICKS = 630;   // Right limit

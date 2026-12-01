@@ -41,6 +41,11 @@ public class Turret_Tracker {
     private static boolean firstSample = true;
     private static final ElapsedTime pidTimer = new ElapsedTime();
 
+    // Turret angular velocity estimate (for vision-freeze during fast swings)
+    private static double lastTurretDegSample = 0;
+    private static boolean hasVelSample = false;
+    private static final ElapsedTime velTimer = new ElapsedTime();
+
     /** Forget the goal position and clear all PID state. */
     public static void reset() {
         hasLock = false;
@@ -49,6 +54,7 @@ public class Turret_Tracker {
         lastErrorDeg = 0;
         integratedError = 0;
         firstSample = true;
+        hasVelSample = false;
         pidTimer.reset();
     }
 
@@ -85,7 +91,20 @@ public class Turret_Tracker {
     public static double update(double yawDeg, int turretTicks, boolean tagVisible, double txDeg) {
         double turretDeg = turretTicks / ticksPerDegree(); // CW positive
 
-        if (tagVisible) {
+        // Estimate turret angular velocity so we can ignore laggy camera
+        // frames taken mid-swing (they cause frantic hunting)
+        double turretVelDps = 0;
+        if (hasVelSample) {
+            double vdt = velTimer.seconds();
+            if (vdt > 0.005) {
+                turretVelDps = (turretDeg - lastTurretDegSample) / vdt;
+            }
+        }
+        lastTurretDegSample = turretDeg;
+        hasVelSample = true;
+        velTimer.reset();
+
+        if (tagVisible && (!hasLock || Math.abs(turretVelDps) < VISION_FREEZE_VEL)) {
             // Where the tag actually is in field coordinates right now.
             // Turret points at (yaw - turretDeg); tag is txDeg right of that.
             double measuredBearing = yawDeg - turretDeg - txDeg;

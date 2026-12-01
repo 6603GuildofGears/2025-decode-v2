@@ -158,6 +158,25 @@ public class Limelight_Pipeline {
     }
 
     /**
+     * Check if ANY AprilTag is detected (demo/bench-test tracking)
+     */
+    public static boolean hasAnyTag() {
+        LLResult result = getLatestResult();
+        return result != null && result.isValid() && result.getFiducialResults() != null && !result.getFiducialResults().isEmpty();
+    }
+
+    /**
+     * Get horizontal offset (tx) of the first visible tag (demo/bench-test tracking)
+     */
+    public static double getAnyTagX() {
+        LLResult result = getLatestResult();
+        if (result != null && result.isValid() && result.getFiducialResults() != null && !result.getFiducialResults().isEmpty()) {
+            return result.getFiducialResults().get(0).getTargetXDegrees();
+        }
+        return 0.0;
+    }
+
+    /**
      * Read the DECODE motif from the obelisk tags.
      * @return "GPP", "PGP", "PPG", or "" if no motif tag is visible
      */

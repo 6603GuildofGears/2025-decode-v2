@@ -56,6 +56,8 @@ public class Cassius_Red extends LinearOpMode {
         // Turret tracking toggle
         boolean autoTrackingEnabled = true; // Default to auto-tracking
         boolean y2Pressed = false; // Debounce for Y button
+        boolean demoTracking = false; // Bench-test: track ANY tag (X on gamepad 2)
+        boolean x2Pressed = false; // Debounce for X button
         flicker.setPosition(F1Rest);
 
         double rpm = 3000; // target RPM for shooter (NOTE: 'intake' variable is actually the shooter motor)
@@ -328,6 +330,17 @@ public class Cassius_Red extends LinearOpMode {
                 y2Pressed = false;
             }
 
+            // DEMO MODE toggle (X on gamepad 2): turret tracks ANY AprilTag,
+            // including motif cards - for bench testing without a goal tag.
+            // Leave OFF in matches (goal-only tracking).
+            if (x2 && !x2Pressed) {
+                demoTracking = !demoTracking;
+                Turret_Tracker.reset();
+                x2Pressed = true;
+            } else if (!x2) {
+                x2Pressed = false;
+            }
+
             // Mag sensor calibration - Reset turret encoder if sensor triggered
             boolean currentMagState = isMagPressed();
             if (currentMagState && !lastMagState) {
@@ -372,8 +385,8 @@ public class Cassius_Red extends LinearOpMode {
                 turretPower = Turret_Tracker.update(
                         getYawDegrees(),
                         turretPosition,
-                        hasRedGoal(),
-                        getRedGoalX());
+                        demoTracking ? hasAnyTag() : hasRedGoal(),
+                        demoTracking ? getAnyTagX() : getRedGoalX());
             } else {
                 // Tracking off - forget the goal so we re-acquire fresh next time
                 Turret_Tracker.reset();
@@ -403,6 +416,7 @@ public class Cassius_Red extends LinearOpMode {
             telemetry.addData("Turret Position", turret.getCurrentPosition());
             telemetry.addData("Turret Power", String.format("%.2f", turretPower));
             telemetry.addData("Auto Tracking", autoTrackingEnabled ? "ON" : "OFF");
+            telemetry.addData("Demo (any tag)", demoTracking ? "ON - X to disable" : "off (X to enable)");
             telemetry.addData("Goal Locked", Turret_Tracker.hasLock() ? "YES" : "NO (searching)");
             telemetry.addData("Robot Yaw", String.format("%.1f\u00b0", getYawDegrees()));
             telemetry.addData("Goal Bearing", String.format("%.1f\u00b0", Turret_Tracker.getGoalBearing()));

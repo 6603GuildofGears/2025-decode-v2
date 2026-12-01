@@ -9,8 +9,18 @@ public class Limelight_Pipeline {
     public static Limelight3A limelight;
     private static boolean isInitialized = false;
 
+    // Pipeline slots on the Limelight:
+    //   0 = ball color pipeline (don't touch - used by ball detection)
+    //   9 = "DECODE AprilTags" (36h11, 165.1mm) - goals + motif tags
+    public static final int APRILTAG_PIPELINE = 9;
+
+    // DECODE motif tags on the obelisk
+    public static final int TAG_MOTIF_GPP = 21;
+    public static final int TAG_MOTIF_PGP = 22;
+    public static final int TAG_MOTIF_PPG = 23;
+
     /**
-     * Initialize the Limelight in AprilTag mode (pipeline 0)
+     * Initialize the Limelight in AprilTag mode
      */
     public static void initLimelight(OpMode opMode) {
         try {
@@ -22,8 +32,8 @@ public class Limelight_Pipeline {
             // Stop first to reset
             limelight.stop();
             
-            // Set to AprilTag pipeline (pipeline 0)
-            limelight.pipelineSwitch(0);
+            // Set to the AprilTag pipeline
+            limelight.pipelineSwitch(APRILTAG_PIPELINE);
             
             // Set polling mode to enable camera streaming
             limelight.setPollRateHz(100); // 100Hz polling for smooth tracking
@@ -148,6 +158,23 @@ public class Limelight_Pipeline {
     }
 
     /**
+     * Read the DECODE motif from the obelisk tags.
+     * @return "GPP", "PGP", "PPG", or "" if no motif tag is visible
+     */
+    public static String getMotif() {
+        LLResult result = getLatestResult();
+        if (result != null && result.isValid() && result.getFiducialResults() != null) {
+            for (int i = 0; i < result.getFiducialResults().size(); i++) {
+                int id = (int) result.getFiducialResults().get(i).getFiducialId();
+                if (id == TAG_MOTIF_GPP) return "GPP";
+                if (id == TAG_MOTIF_PGP) return "PGP";
+                if (id == TAG_MOTIF_PPG) return "PPG";
+            }
+        }
+        return "";
+    }
+
+    /**
      * Display telemetry for detected AprilTags
      */
     public static void displayTelemetry(OpMode opMode) {
@@ -165,6 +192,9 @@ public class Limelight_Pipeline {
                 String goalName = "";
                 if (tagId == 20) goalName = " (BLUE GOAL)";
                 else if (tagId == 24) goalName = " (RED GOAL)";
+                else if (tagId == TAG_MOTIF_GPP) goalName = " (MOTIF GPP)";
+                else if (tagId == TAG_MOTIF_PGP) goalName = " (MOTIF PGP)";
+                else if (tagId == TAG_MOTIF_PPG) goalName = " (MOTIF PPG)";
                 
                 opMode.telemetry.addData("Tag " + tagId + goalName, String.format("X: %.2f°", tx));
             }

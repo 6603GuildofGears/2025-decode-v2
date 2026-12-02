@@ -450,7 +450,7 @@ public class Cassius_Blue extends LinearOpMode {
             telemetry.addData("--- PID TUNING (Panels) ---", "");
             telemetry.addData("KP", String.format("%.3f", KP_TURRET));
             telemetry.addData("KI", String.format("%.3f", KI_TURRET));
-            telemetry.addData("KD", String.format("%.3f", KD_TURRET));
+            telemetry.addData("KV", String.format("%.4f", KV_TURRET));
             
             telemetry.addData("=== SHOOTER ===", "");
             telemetry.addData("Shot State", sShot == 0 ? "IDLE" : "Shot " + sShot);

@@ -13,21 +13,21 @@ import com.bylazar.configurables.annotations.Configurable;
 public class TurretConfig {
     // ===== PID GAINS =====
     // These stay constant unless modified via Panels
-    public static double KP_TURRET = 0.013;     // Proportional gain - smooth tracking
+    public static double KP_TURRET = 0.010;     // Proportional gain - smooth tracking
     public static double KI_TURRET = 0.0002;       // Integral gain - Start at 0, tune up if needed
-    public static double KD_TURRET = 0.002;     // Derivative gain - damping
+    public static double KV_TURRET = 0.0002;    // Velocity braking (power per tick/s) - stops overshoot
     
     // ===== CONTROL LIMITS =====
-    public static double TURRET_DEADBAND = 0.8;    // Degrees - How close is "good enough"
+    public static double TURRET_DEADBAND = 1.0;    // Degrees - How close is "good enough"
     public static double MAX_TURRET_SPEED = 0.25;  // Maximum motor power (0-1)
     public static double MAX_INTEGRAL = 0.2;       // Anti-windup limit for integral
     
     // ===== FILTERING =====
-    public static double FILTER_ALPHA = 0.2;       // Low-pass filter (0=smooth, 1=responsive)
+    public static double FILTER_ALPHA = 0.5;       // Low-pass filter (0=smooth, 1=responsive)
 
-    // Don't accept camera corrections while the turret spins faster than this
-    // (deg/s) - Limelight frames lag ~100ms and stale corrections cause hunting
-    public static double VISION_FREEZE_VEL = 30.0;
+    // Don't update the remembered goal bearing while the turret spins faster
+    // than this (ticks/s) - camera frames lag and mid-swing data is stale
+    public static double VISION_FREEZE_VEL = 250.0;
 
     // ===== TURRET GEOMETRY (used by Turret_Tracker for gyro lock-on) =====
     public static double TURRET_GEAR_RATIO = 131.0 / 20.0; // Motor 20T -> Turret 131T = 6.55:1
